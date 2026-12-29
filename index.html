@@ -1036,6 +1036,10 @@ setInterval(()=>{
   if(step%64>=56)noise(.06,2200,.09,.08);                            // รัวกลองส่งท่อน
   step++;
 },210);
+
+// === เก็บไม้เซียมซีเมื่อประกาศผลแล้ว ===
+const stickCelebrate=celebrate;
+celebrate=name=>{stickCelebrate(name);$('drop').className=''};
 </script>
 </body>
 </html>
