@@ -330,6 +330,8 @@ body.fs #opts{display:contents}
 #histBox #allBack{justify-content:flex-end;padding:0 14px 10px}
 #hist label.pick{flex:none;font-size:.9rem;padding:6px 6px}
 #histBox input[type=checkbox]{width:24px;height:24px;accent-color:#00ad6b;cursor:pointer}
+
+#bgm{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:9;border-radius:999px;border:1px solid #ffd84d88;background:#000a;color:#ffd84d;font-size:.9rem;padding:6px 14px}
 </style>
 </head>
 <body>
@@ -1012,6 +1014,28 @@ render=keep=>{
 $('cut').textContent='ตัดออก (ไม่สุ่มคนนี้อีก)';
 $('keep').textContent='ให้สุ่มคนนี้ได้อีก';
 render();
+
+// === ดนตรีประกอบ (สังเคราะห์ในเบราว์เซอร์) ===
+let music=true,step=0;
+try{music=localStorage.getItem('picker-bgm')!=='off'}catch(e){}
+document.body.insertAdjacentHTML('beforeend','<button id="bgm"></button>');
+const label=()=>$('bgm').textContent=music?'♫ ดนตรี: เปิด':'♫ ดนตรี: ปิด';
+$('bgm').onclick=()=>{music=!music;label();audio();try{localStorage.setItem('picker-bgm',music?'on':'off')}catch(e){}};
+label();
+// เบราว์เซอร์ให้เล่นเสียงได้หลังแตะหน้าจอครั้งแรก
+addEventListener('pointerdown',()=>audio(),{once:true});
+setInterval(()=>{
+  if(!music||!bus||ac.state!=='running'||busy||$('pop').open||document.hidden)return;
+  const i=step%16,root=[110,87.3,130.8,98][Math.floor(step/16)%4];   // Am F C G
+  if(i%4===0)synth(140,45,.16,'sine',.28);                           // กลองกระเดื่อง
+  if(i%8===4)noise(.14,1800,.14);                                    // สแนร์
+  noise(.04,9000,i%2?.05:.025,0,.002,'highpass');                    // ฉาบ
+  synth(root*(i%2?2:1),root*(i%2?2:1),.14,'sawtooth',.05);           // เบส
+  const n=root*[4,6,8,6,9.5,8,6,8][i%8];
+  synth(n,n,.12,'square',.022);                                      // ทำนอง
+  if(step%64>=56)noise(.06,2200,.09,.08);                            // รัวกลองส่งท่อน
+  step++;
+},210);
 </script>
 </body>
 </html>
