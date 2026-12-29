@@ -294,6 +294,42 @@ body.fs #opts{display:contents}
 #board small{flex:none;width:1.5em;text-align:right;font-size:1em;font-weight:700;font-variant-numeric:tabular-nums;color:#a9b4da}
 #board div.glow small,#board div.me small{color:inherit}
 @media(max-width:600px){#board div{gap:5px;padding:0 6px}}
+
+#remove,label:has(>#remove),#close{display:none}
+#choice{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;position:relative;z-index:2;margin-top:8px}
+#choice button{font-size:1.1rem}
+#pop #keep{background:#ffd84d;color:#3a0610}
+#hist li{margin:6px 0}
+#hist li button{margin-left:10px;padding:2px 12px;font-size:.9rem}
+
+#board div.done{opacity:.7;text-decoration:none;border:1px dashed #ffd84d}
+#board div.done span:not(.undo){text-decoration:line-through;opacity:.5}
+#board div.done .undo{margin-left:auto;flex:none;color:#ffd84d;font-size:.85em}
+
+/* === แผงผู้โชคดีแบบใหม่ === */
+#mode{display:none}
+#opts{gap:10px}
+#opts #full,#opts label{display:flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;border:1px solid #ffffff26;background:#ffffff0f;font-size:.95rem;font-weight:600}
+#opts input{width:18px;height:18px;accent-color:#00ad6b}
+#histBox{width:100%;max-width:560px;margin:24px auto 0;padding:18px 16px;border-radius:24px;background:#ffffff0d;border:1px solid #ffd84d40;box-shadow:0 18px 40px #0006;backdrop-filter:blur(10px)}
+#histBox h2{margin:0 0 12px;font-size:1.3rem;font-weight:900;color:#ffd84d}
+#histBox ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#hist li{display:flex;align-items:center;gap:12px;margin:0;padding:8px 8px 8px 10px;border-radius:16px;background:#ffffff12;text-align:left}
+#hist .n{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#ffe36b,#ff9d00);color:#3a0610;font-weight:900}
+#hist .who{flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere}
+#hist .who b{display:block;font-size:1.1rem}
+#hist .who small{font-size:.8rem;color:#ff9aa8}
+#hist li.in .who small{color:#5ff0b4}
+#hist li button{flex:none;margin:0;min-width:92px;padding:6px 14px;border-radius:999px;font-size:.9rem;border:0;background:#00ad6b;color:#fff}
+#hist li.in button{background:transparent;border:1px solid #ff9aa8;color:#ff9aa8}
+#reset{margin-top:14px;border-radius:999px;border:1px solid #ffffff40;background:transparent;font-size:.95rem;padding:8px 24px}
+#opts label:has(>#remove){display:none}
+
+#help{margin:0 0 12px;text-align:center;font-size:.95rem;color:#e6e9ff}
+#histBox #allBack,#hist label.pick{display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-weight:600}
+#histBox #allBack{justify-content:flex-end;padding:0 14px 10px}
+#hist label.pick{flex:none;font-size:.9rem;padding:6px 6px}
+#histBox input[type=checkbox]{width:24px;height:24px;accent-color:#00ad6b;cursor:pointer}
 </style>
 </head>
 <body>
@@ -898,6 +934,84 @@ const opts=document.createElement('div');opts.id='opts';
 $('go').after(opts);
 opts.append($('remove').parentElement,$('mode'),$('full'),$('sound').parentElement);
 fitBoard();
+
+// === เลือกได้รายคน: ตัดออก หรือใส่กลับเข้าไปสุ่มใหม่ ===
+let back=[];
+try{back=JSON.parse(localStorage.getItem('picker-back'))||[]}catch(e){}
+pool=()=>{
+  const p=all();
+  won.forEach((n,i)=>{if(back[i])return;const k=p.indexOf(n);if(k>-1)p.splice(k,1)});
+  return p;
+};
+const baseRender=render;
+render=keep=>{
+  if(!won.length)back=[];
+  baseRender(keep);
+  try{localStorage.setItem('picker-back',JSON.stringify(back))}catch(e){}
+  [...$('hist').children].forEach((li,i)=>{
+    const b=document.createElement('button');
+    li.textContent=won[i]+(back[i]?' (ใส่กลับแล้ว)':' (ตัดออกแล้ว)');
+    b.textContent=back[i]?'ตัดออก':'ใส่กลับ';
+    b.onclick=()=>{if(busy)return;back[i]=!back[i];render()};
+    li.append(b);
+  });
+};
+$('close').insertAdjacentHTML('afterend','<div id="choice"><button id="cut">ตัดชื่อออก</button><button id="keep">ใส่กลับไปสุ่มใหม่</button></div>');
+const decide=again=>{back[won.length-1]=again;$('pop').close();render()};
+$('cut').onclick=()=>decide(false);
+$('keep').onclick=()=>decide(true);
+render();if(!$('list').hidden)drawBoard();
+
+// === แตะชื่อที่ถูกตัดออกในหน้ารายชื่อ เพื่อเอากลับเข้ามา ===
+const choiceBoard=drawBoard;
+drawBoard=()=>{
+  choiceBoard();
+  $('board').querySelectorAll('div.done').forEach(d=>{
+    const u=document.createElement('span');u.className='undo';u.textContent='↺ เอากลับ';d.append(u);
+    d.onclick=()=>{
+      if(busy)return;
+      for(let i=won.length-1;i>=0;i--)if(won[i]===d.title&&!back[i]){back[i]=true;break}
+      audio();synth(660,1320,.25,'triangle',.2);
+      render();drawBoard();
+      $('listHead').textContent=`เอา ${d.title} กลับเข้ามาสุ่มแล้ว`;
+    };
+  });
+};
+if(!$('list').hidden)drawBoard();
+
+// === การ์ดรายชื่อผู้โชคดี ===
+const listRender=render;
+render=keep=>{
+  listRender(keep);
+  [...$('hist').children].forEach((li,i)=>{
+    const no=document.createElement('span'),who=document.createElement('span'),name=document.createElement('b'),st=document.createElement('small');
+    no.className='n';no.textContent=i+1;who.className='who';name.textContent=won[i];
+    st.textContent=back[i]?'● อยู่ในรอบสุ่ม':'● ตัดออกแล้ว';who.append(name,st);
+    const btn=li.querySelector('button');btn.textContent=back[i]?'ตัดออก':'เอากลับ';
+    li.className=back[i]?'in':'';li.replaceChildren(no,who,btn);
+  });
+};
+render();
+
+// === ช่องติ๊ก "สุ่มได้อีก" พร้อมคำอธิบาย ===
+$('histBox').querySelector('h2').insertAdjacentHTML('afterend','<p id="help">ติ๊ก ✓ = คนนี้ถูกสุ่มได้อีก<br>ไม่ติ๊ก = ตัดออก ไม่ถูกสุ่มแล้ว</p><label id="allBack">ติ๊กทุกคน <input type="checkbox"></label>');
+const allBox=$('allBack').querySelector('input');
+allBox.onchange=()=>{if(busy){allBox.checked=!allBox.checked;return}back=won.map(()=>allBox.checked);render()};
+const cardRender=render;
+render=keep=>{
+  cardRender(keep);
+  [...$('hist').children].forEach((li,i)=>{
+    const lab=document.createElement('label'),c=document.createElement('input');
+    lab.className='pick';c.type='checkbox';c.checked=!!back[i];
+    c.onchange=()=>{if(busy){c.checked=!c.checked;return}back[i]=c.checked;render()};
+    lab.append('สุ่มได้อีก',c);li.querySelector('button').replaceWith(lab);
+  });
+  const n=won.filter((_,i)=>back[i]).length;
+  allBox.checked=!!won.length&&n===won.length;allBox.indeterminate=n>0&&n<won.length;
+};
+$('cut').textContent='ตัดออก (ไม่สุ่มคนนี้อีก)';
+$('keep').textContent='ให้สุ่มคนนี้ได้อีก';
+render();
 </script>
 </body>
 </html>
